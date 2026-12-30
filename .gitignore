@@ -1,0 +1,7 @@
+node_modules
+dist
+.env*
+!.env.example
+# Montos reales de la empresa: nunca en el repositorio.
+datos/
+pruebas/pila/.estado
