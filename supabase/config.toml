@@ -1,0 +1,13 @@
+project_id = "gastos-marketing"
+
+[auth]
+# Nadie se registra solo: los usuarios los crea Coordinación desde la app.
+enable_signup = false
+minimum_password_length = 10
+
+# La sesión se comprueba dentro de cada función.
+[functions.cotizacion]
+verify_jwt = false
+
+[functions.usuarios]
+verify_jwt = false
