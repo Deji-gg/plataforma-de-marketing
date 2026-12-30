@@ -2,10 +2,11 @@ import { describe, expect, test } from "vitest";
 import { habilAnterior, hoy, leerMonto, ultimoDia } from "../../src/formato.ts";
 import { anios, convertir, cotizacionPara, type Datos, type Fijo, filtrar, type Gasto, previstos, seRegistra, SIN_FILTROS, vence } from "../../src/modelo.ts";
 import { combinar, leerPlanilla } from "../../supabase/functions/_shared/bcp.ts";
+import { leerFilas, limpiarCuenta, periodo } from "../../supabase/functions/_shared/anuncios.ts";
 
 const cot = [{ fecha: "2026-12-24", usd_gs: 6189.21, brl_gs: 1095.96 }, { fecha: "2026-12-28", usd_gs: 6183.16, brl_gs: 1090.18 }];
 const gasto = (o: Partial<Gasto>): Gasto => ({ id: "1", anio: 2026, mes: 5, fecha: null, descripcion: "Hotel", proveedor: "", categoria: "Herramientas",
-  proyecto_id: null, fijo_id: null, moneda: "USD", monto: 1, debitado_usd: null, usd: 1, cot_fecha: null, cot_usd: null, cot_brl: null, financia: "Datapar", automatico: false, ...o });
+  proyecto_id: null, fijo_id: null, moneda: "USD", monto: 1, debitado_usd: null, usd: 1, cot_fecha: null, cot_usd: null, cot_brl: null, financia: "Datapar", automatico: false, origen: null, ...o });
 
 test.each([["12.500.000", 12500000], ["1.234,56", 1234.56], ["1,234.56", 1234.56], ["99.90", 99.9], ["1.500", 1500], ["99,9", 99.9], ["1,500,000", 1500000], ["Gs. 3.000.000", 3000000], ["", 0], ["abc", 0]])("lee el monto %s", (t, n) => expect(leerMonto(t)).toBe(n));
 
@@ -31,9 +32,9 @@ describe("cotización", () => {
 });
 
 test("el previsto respeta el plan congelado y no suma lo cancelado", () => {
-  const f = { id: "f", anio: 2026, nombre: "X", categoria: "Herramientas", monto: 10, desde: 1, hasta: 5, plan_monto: null, dia: 1, auto_desde: null, plan_desde: 1, plan_hasta: 12 };
+  const f = { id: "f", anio: 2026, nombre: "X", categoria: "Herramientas", monto: 10, desde: 1, hasta: 5, plan_monto: null, dia: 1, auto_desde: null, conexion: false, plan_desde: 1, plan_hasta: 12 };
   const p = { id: "p", anio: 2026, mes: null, categoria: "Herramientas", nombre: "P", previsto: 100, estado: "Aprobado" as const, financia: "", nota: "" };
-  const d: Datos = { categorias: [], cotizaciones: [], gastos: [], auspicios: [], errorCotizacion: null, fijos: [f, { ...f, id: "g", plan_desde: null, plan_hasta: null }],
+  const d: Datos = { categorias: [], cotizaciones: [], gastos: [], auspicios: [], conexiones: [], errorCotizacion: null, fijos: [f, { ...f, id: "g", plan_desde: null, plan_hasta: null }],
     proyectos: [p, { ...p, id: "q", estado: "Cancelado" }, { ...p, id: "r", estado: "Por aprobar" }] };
   expect(previstos(d, 2026).reduce((t, x) => t + x.monto, 0)).toBe(100 + 120 + 50);
   expect(anios(d, "2026-12-30")).toEqual([2027, 2026]);
@@ -64,4 +65,12 @@ test("un gasto fijo automático avisa su próximo cobro", () => {
   expect(seRegistra(f, 2, "2027-02-28")).toBe(false); // ya venció: o está registrado o se confirma a mano
   expect(seRegistra(f, 1, "2027-01-01")).toBe(false); // anterior a activarlo
   expect(seRegistra({ ...f, auto_desde: null }, 5, "2027-01-01")).toBe(false);
+});
+
+test("el período de anuncios incluye el cierre del año anterior en enero", () => {
+  expect(periodo("2027-01-03")).toEqual({ desde: "2026-01-01", hasta: "2027-01-03" });
+  expect(periodo("2027-03-31")).toEqual({ desde: "2027-01-01", hasta: "2027-03-31" });
+  expect(limpiarCuenta(" act_123-456 78")).toBe("12345678");
+  expect(() => leerFilas([{ mes: "2027-13-01", monto: 1 }])).toThrow();
+  expect(() => leerFilas([{ mes: "2027-01-01", monto: -1 }])).toThrow();
 });

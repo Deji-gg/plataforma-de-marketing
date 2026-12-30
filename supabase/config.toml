@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.usuarios]
 verify_jwt = false
+
+[functions.anuncios]
+verify_jwt = false

@@ -30,7 +30,7 @@ docker run -d --name gm-api --network host -e PGRST_DB_URI="postgres://authentic
   -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$secreto" -e PGRST_DB_MAX_ROWS=1000 \
   -e PGRST_SERVER_PORT=54332 postgrest/postgrest:v18.0 >/dev/null
 docker run -d --name gm-funciones --network host -v "$raiz/supabase/functions:/funciones:ro" -v "$PWD/principal.ts:/principal/index.ts:ro" \
-  -e SUPABASE_URL=http://127.0.0.1:54321 -e SUPABASE_SERVICE_ROLE_KEY="$(node claves.mjs service_role)" -e BCP_URL=http://127.0.0.1:54321 \
+  -e SUPABASE_URL=http://127.0.0.1:54321 -e SUPABASE_SERVICE_ROLE_KEY="$(node claves.mjs service_role)" -e BCP_URL=http://127.0.0.1:54321 -e META_URL=http://127.0.0.1:54321 \
   ${EXTRA_FUNCIONES:-} supabase/edge-runtime:v1.83.0 start --main-service /principal -p 54333 >/dev/null
 nohup node puerta.mjs > .estado/puerta.log 2>&1 & echo $! > .estado/puerta.pid
 for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:54332/ && break; sleep 0.5; done
