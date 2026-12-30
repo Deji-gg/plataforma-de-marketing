@@ -40,7 +40,7 @@ export function Gastos({ ctx }: { ctx: Ctx }) {
           <tbody>{filas.slice(0, tope).map((g) => (
             <tr key={g.id}>
               <td style={{ whiteSpace: "nowrap" }}>{g.fecha ? fechaCorta(g.fecha) : `${MES[g.mes - 1]} ${g.anio}`}</td>
-              <th scope="row">{g.descripcion}<span className="sub">{[g.categoria, g.proveedor].filter(Boolean).join(" · ")}</span></th>
+              <th scope="row">{g.descripcion}<span className="sub">{[g.categoria, g.proveedor, g.automatico && "Registrado solo"].filter(Boolean).join(" · ")}</span></th>
               <td>{proyecto(g.proyecto_id) || "Gasto general"}</td>
               <td className="n">{original(g.monto, g.moneda)}<span className="sub">{cotizacion(g)}</span></td>
               <td className="n">{usd(g.usd)}</td><td>{g.financia}</td>
