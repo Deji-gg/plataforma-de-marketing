@@ -34,5 +34,6 @@ docker run -d --name gm-funciones --network host -v "$raiz/supabase/functions:/f
   ${EXTRA_FUNCIONES:-} supabase/edge-runtime:v1.83.0 start --main-service /principal -p 54333 >/dev/null
 nohup node puerta.mjs > .estado/puerta.log 2>&1 & echo $! > .estado/puerta.pid
 for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:54332/ && break; sleep 0.5; done
+for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:54333/usuarios -X OPTIONS && break; sleep 0.5; done
 printf 'VITE_SUPABASE_URL=http://127.0.0.1:54321\nVITE_SUPABASE_KEY=%s\n' "$(node claves.mjs anon)" > .estado/app.env
 echo "Pila lista en http://127.0.0.1:54321"
