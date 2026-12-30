@@ -28,7 +28,7 @@ Reemplaza la planilla manual: proyectos, gastos en guaraníes, dólares o reales
    ```
 
    Los demás se crean desde **Ajustes** en la propia app, con una clave temporal.
-4. Definir `VITE_SUPABASE_URL` y `VITE_SUPABASE_KEY` (ver `.env.example`) y publicar `dist/` tras `npm run build`. En GitHub Pages lo hace el flujo **Publicar**, a mano, con esas dos variables en **Settings > Secrets and variables > Actions > Variables**.
+4. Poner la dirección y la clave pública en `.env.production`. En GitHub, elegir **Settings > Pages > Source: GitHub Actions** y ejecutar el flujo **Publicar**.
 
 El enlace de "Olvidé mi contraseña" necesita un servidor de correo propio (SMTP) en Supabase: el que trae por defecto solo escribe a miembros del proyecto. Mientras tanto, Coordinación puede generar claves temporales.
 
