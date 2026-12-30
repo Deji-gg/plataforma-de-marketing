@@ -14,6 +14,7 @@ Reemplaza la planilla manual: proyectos, gastos en guaraníes, dólares o reales
 | Año | El del proyecto. Sin proyecto, el de la fecha de pago. |
 | Estados | El primer gasto pasa el proyecto a "En curso". Si se queda sin gastos, vuelve a "Aprobado". "Por aprobar" y "Cancelado" no suman al previsto. |
 | Gastos fijos | Los automáticos se registran a las 7:00 de Paraguay del día de cobro (`pg_cron`, función `registrar_fijos`). Los demás se confirman a mano. No se vuelve a crear lo que alguien eliminó. |
+| Anuncios | Un gasto por plataforma y mes, desde 2027. A Meta se le consulta al abrir la app; Google Ads envía sus datos con un script diario. Se conectan en **Ajustes** y se respeta lo corregido a mano. Las claves quedan en la tabla `conexiones`, que la API no deja leer. |
 | Permisos | Equipo: carga y edita desde el año en curso. Coordinación: todo, más usuarios, auspicios y cotizaciones. Dirección: solo mira resultados. Los salarios no llegan al equipo. |
 | Eliminar | Nada se borra de la base, se marca como eliminado. |
 

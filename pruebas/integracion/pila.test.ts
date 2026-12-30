@@ -177,4 +177,58 @@ describe("funciones", () => {
     expect([await lee(`${A}-10-07`), await lee(`${A}-10-05`)]).toEqual([6192.16, 7777]);
     expect((await fn(quien.equipo, "cotizacion")).nuevas).toBe(0);
   });
+  test("Meta: se conecta, carga el mes y no pisa correcciones", async () => {
+    const c = quien.coordinacion, CLAVE_META = "clave-de-meta-para-pruebas";
+    await admin.from("gastos").delete().not("origen", "is", null).throwOnError();
+    await admin.from("conexiones").delete().neq("plataforma", "").throwOnError();
+    const alta = (o = {}) => fn(c, "anuncios", { accion: "meta", cuenta: "act_12345-678", clave: CLAVE_META, ...o });
+    expect((await fn(quien.equipo, "anuncios", { accion: "meta" })).status).toBe(403);
+    expect((await fn(anon, "anuncios", { accion: "actualizar" })).status).toBe(401);
+    expect((await alta({ clave: "una-clave-mala-y-larga" })).error).toContain("conectar la cuenta otra vez");
+    expect((await alta({ cuenta: "77777" })).error).toContain("EUR");
+    expect(await alta()).toEqual({ moneda: "USD", monto: 33.1 });
+    expect((await quien.equipo.from("conexiones").select("clave")).error).toBeTruthy();
+    expect((await quien.equipo.from("conexiones").select("plataforma, cuenta")).data).toEqual([{ plataforma: "meta", cuenta: "12345678" }]);
+    // Antes de la fecha de inicio no se carga nada.
+    await admin.from("conexiones").update({ desde: "2099-01-01" }).eq("plataforma", "meta").throwOnError();
+    const lee = async () => (await admin.from("gastos").select("id, usd, mes, eliminado_en").eq("origen", "meta").throwOnError()).data!;
+    const pide = async () => { await admin.from("conexiones").update({ intento_en: null }).eq("plataforma", "meta"); return fn(quien.direccion, "anuncios", { accion: "actualizar" }); };
+    expect((await pide()).nuevas).toBe(0);
+    await admin.from("conexiones").update({ desde: "2020-01-01" }).eq("plataforma", "meta").throwOnError();
+    expect((await pide()).nuevas).toBe(1);
+    expect(await fn(quien.equipo, "anuncios", { accion: "actualizar" })).toEqual({ nuevas: 0 }); // espera entre lecturas
+    const [g] = await lee();
+    expect(g).toMatchObject({ usd: 120.5, mes: 1 });
+    const registra = async (monto: number) => (await admin.rpc("registrar_anuncios", { p_plataforma: "meta", p_moneda: "USD", p_filas: [{ mes: `${(await admin.from("gastos").select("anio").eq("id", g.id).single()).data!.anio}-01-01`, monto }] }).throwOnError()).data;
+    expect(await registra(130)).toBe(1);
+    expect(await registra(130)).toBe(0);
+    await c.from("gastos").update({ categoria: "Medios e influencers" }).eq("id", g.id).throwOnError();
+    expect(await registra(140)).toBe(1); // cambiar la categoría no detiene la lectura
+    await c.from("gastos").update({ monto: 99 }).eq("id", g.id).throwOnError();
+    expect(await registra(150)).toBe(0);
+    await c.from("gastos").update({ eliminado_en: new Date().toISOString() }).eq("id", g.id).throwOnError();
+    expect(await registra(160)).toBe(0);
+    expect(await lee()).toMatchObject([{ usd: 99 }]);
+    expect((await c.rpc("registrar_anuncios", { p_plataforma: "meta", p_moneda: "USD", p_filas: [] })).error).toBeTruthy();
+  });
+  test("Google: el script entra con su clave y nada más", async () => {
+    const { script } = await fn(quien.coordinacion, "anuncios", { accion: "google" });
+    await admin.from("conexiones").update({ desde: "2020-01-01" }).eq("plataforma", "google").throwOnError();
+    // Se ejecuta el mismo texto que se pega en Google Ads, con sus servicios simulados.
+    const filas = [{ m: "01", c: "1500000" }, { m: "01", c: "2500000" }];
+    const envia = (texto: string, moneda = "USD", cuenta = "123-456-7890") => {
+      let pedido: any;
+      const it = (anio: string) => { let i = 0; return { hasNext: () => i < filas.length, next: () => ({ segments: { month: `${anio}-${filas[i].m}-01` }, metrics: { costMicros: filas[i++].c } }) }; };
+      new Function("AdsApp", "Utilities", "UrlFetchApp", "Logger", texto + ";main();")(
+        { currentAccount: () => ({ getTimeZone: () => "America/Asuncion", getCustomerId: () => cuenta, getCurrencyCode: () => moneda }), search: (q: string) => it(q.match(/'(\d{4})-01-01'/)![1]) },
+        { formatDate: () => hoy() }, { fetch: (_u: string, o: any) => { pedido = o; return { getContentText: () => "" }; } }, { log: () => {} });
+      return fetch(`${URL_}/functions/v1/anuncios`, { method: "POST", headers: { "content-type": pedido.contentType }, body: pedido.payload });
+    };
+    expect((await envia(script.replace(/CLAVE = "../, 'CLAVE = "zz'))).status).toBe(401);
+    expect((await envia(script, "EUR")).status).toBe(400);
+    expect(await (await envia(script)).json()).toEqual({ ok: true, actualizados: 1 });
+    expect((await envia(script, "USD", "999-999-9999")).status).toBe(400);
+    expect((await admin.from("gastos").select("usd, descripcion").eq("origen", "google")).data).toEqual([{ usd: 4, descripcion: "Google Ads" }]);
+    expect((await admin.from("conexiones").select("cuenta, error").eq("plataforma", "google").single()).data).toEqual({ cuenta: "1234567890", error: null });
+  });
 });

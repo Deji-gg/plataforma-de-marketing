@@ -24,13 +24,21 @@ export const admin = () =>
 type Admin = ReturnType<typeof admin>;
 type Perfil = { id: string; rol: string; activo: boolean };
 
-/** Responde OPTIONS, comprueba la sesión y entrega el perfil de quien llama. */
-export function atender(accion: (r: Request, db: Admin, yo: Perfil) => Promise<Response>) {
+/**
+ * Responde OPTIONS, comprueba la sesión y entrega el perfil de quien llama.
+ * `sinSesion` atiende antes a quien se identifica de otra forma; si devuelve null, sigue lo normal.
+ */
+export function atender(
+  accion: (r: Request, db: Admin, yo: Perfil) => Promise<Response>,
+  sinSesion?: (r: Request, db: Admin) => Promise<Response | null>,
+) {
   Deno.serve(async (r) => {
     if (r.method === "OPTIONS") return new Response("ok", { headers: cors });
     if (r.method !== "POST") return json({ error: "Método no permitido." }, 405);
     try {
       const db = admin();
+      const directa = sinSesion && await sinSesion(r.clone(), db);
+      if (directa) return directa;
       const token = (r.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
       const { data } = await db.auth.getUser(token);
       if (!data.user) return json({ error: "Vuelve a iniciar sesión." }, 401);

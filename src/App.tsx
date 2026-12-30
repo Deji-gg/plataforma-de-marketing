@@ -4,7 +4,7 @@ import { Cajon, type Borrador } from "./Cajon.tsx";
 import { Fijos } from "./Fijos.tsx";
 import { anioDe, fechaLarga, habilAnterior, hoy as hoyPy, mesDe, usd } from "./formato.ts";
 import { Gastos } from "./Gastos.tsx";
-import { anios, type Datos, type Filtros, type Perfil, previstos, seRegistra, SIN_FILTROS, sumar } from "./modelo.ts";
+import { anios, type Datos, fallaConexion, type Filtros, type Perfil, previstos, seRegistra, SIN_FILTROS, sumar } from "./modelo.ts";
 import { Proyectos } from "./Proyectos.tsx";
 import { Resumen } from "./Resumen.tsx";
 import { cargar, funcion, mensaje, sb } from "./servidor.ts";
@@ -54,9 +54,14 @@ export function App({ yo }: { yo: Perfil }) {
   }, []);
   useEffect(() => {
     // Primero lo guardado; después se buscan cotizaciones nuevas en el Banco Central.
-    const revisar = () => void funcion<{ nuevas?: number }>("cotizacion").then((r) => { if (r.nuevas) void releer(); });
+    const revisar = async () => {
+      // Primero la cotización: el gasto en anuncios puede necesitarla para convertirse.
+      const c = await funcion<{ nuevas?: number }>("cotizacion");
+      const a = await funcion<{ nuevas?: number }>("anuncios", { accion: "actualizar" });
+      if (c.nuevas || a.nuevas) void releer();
+    };
     void releer().then(revisar);
-    const volver = () => { if (document.visibilityState === "visible") { void releer(); revisar(); } };
+    const volver = () => { if (document.visibilityState === "visible") { void releer(); void revisar(); } };
     const cambioRuta = () => { setRuta(leerRuta()); setF(SIN_FILTROS); };
     document.addEventListener("visibilitychange", volver);
     window.addEventListener("hashchange", cambioRuta);
@@ -133,7 +138,7 @@ export function App({ yo }: { yo: Perfil }) {
   );
 
   const mes = anio === esteAnio ? mesDe(hoy) : anio < esteAnio ? 12 : 1;
-  const pendientes = d.fijos.filter((f) => f.anio === anio && f.desde <= mes && f.hasta >= mes && !seRegistra(f, mes, hoy) && !d.gastos.some((g) => g.fijo_id === f.id && g.mes === mes)).length;
+  const pendientes = d.fijos.filter((f) => f.anio === anio && f.desde <= mes && f.hasta >= mes && !f.conexion && !seRegistra(f, mes, hoy) && !d.gastos.some((g) => g.fijo_id === f.id && g.mes === mes)).length;
   const ultima = d.cotizaciones.at(-1)?.fecha;
   const atrasada = !dir && (!ultima || ultima < habilAnterior(hoy));
 
@@ -155,6 +160,7 @@ export function App({ yo }: { yo: Perfil }) {
       <main>
         {falla && <p className="aviso">Sin conexión: estás viendo los últimos datos leídos.</p>}
         {atrasada && <p className="aviso">{ultima ? `La última cotización guardada es del ${fechaLarga(ultima)}.` : "Todavía no hay cotizaciones."} {yo.rol === "coordinacion" ? "Si hubo una más nueva, cárgala en Ajustes." : "Si hubo una más nueva, avisa a Coordinación."}</p>}
+        {!dir && d.conexiones.map((c) => { const f = fallaConexion(c); return f && <p key={c.plataforma} className="aviso">{f} {yo.rol === "coordinacion" ? "Revísalo en Ajustes." : "Avisa a Coordinación."}</p>; })}
         {pantalla === "resumen" && <Resumen ctx={ctx} mes={mes} pendientes={pendientes} />}
         {pantalla === "proyectos" && <Proyectos ctx={ctx} />}
         {pantalla === "gastos" && <Gastos ctx={ctx} />}

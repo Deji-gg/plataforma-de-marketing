@@ -9,9 +9,17 @@ function banco(url) {
     `<td class="x">${d % 2 ? "ND" : gs(v + m)}</td>`).join("")}</tr>`).join("\n");
   return `<h1>PLANILLA DE COTIZACIONES DEL AÑO ${anio}</h1><table><tr><th>#</th></tr>${filas}</table>`;
 }
+// Hace de Meta: la clave "mala" falla y la cuenta 77777 está en euros.
+function meta(q, url) {
+  if (q.headers.authorization?.includes("mala")) return [400, { error: { code: 190 } }];
+  const { since } = JSON.parse(url.searchParams.get("time_range")), moneda = url.pathname.includes("act_77777") ? "EUR" : "USD";
+  const a = Number(since.slice(0, 4));
+  return [200, { data: url.searchParams.get("time_increment") === "monthly" ? [{ date_start: `${a}-01-01`, spend: "120.50", account_currency: moneda }] : [{ date_start: since, spend: "33.10", account_currency: moneda }] }];
+}
 http.createServer((q, r) => {
   const url = new URL(q.url, "http://x");
   if (url.pathname.startsWith("/webapps/web/cotizacion")) return r.end(banco(url));
+  if (url.pathname.startsWith("/v26.0/act_")) { const [s, j] = meta(q, url); return r.writeHead(s, { "content-type": "application/json" }).end(JSON.stringify(j)); }
   const ruta = RUTAS.find(([p]) => url.pathname.startsWith(p));
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": q.headers["access-control-request-headers"] ?? "*", "access-control-allow-methods": "*", "access-control-expose-headers": "*" };
   if (!ruta) return r.writeHead(404, cors).end();

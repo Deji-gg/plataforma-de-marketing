@@ -1,7 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type { Ctx } from "./App.tsx";
-import { fechaLarga, leerMonto, num, usd } from "./formato.ts";
-import type { Perfil, Rol } from "./modelo.ts";
+import { fechaLarga, hoy, leerMonto, num, original, usd } from "./formato.ts";
+import { fallaConexion, type Moneda, type Perfil, type Rol } from "./modelo.ts";
 import { eliminar, funcion, insertar, restaurar, sb } from "./servidor.ts";
 import { Campo, Lista, Titulo } from "./ui.tsx";
 
@@ -92,4 +92,55 @@ function Cotizaciones({ ctx }: { ctx: Ctx }) {
   );
 }
 
-export const Ajustes = ({ ctx }: { ctx: Ctx }) => <><Titulo t="Ajustes" /><Usuarios ctx={ctx} /><Auspicios key={ctx.anio} ctx={ctx} /><Cotizaciones ctx={ctx} /></>;
+function Anuncios({ ctx }: { ctx: Ctx }) {
+  const [n, setN] = useState({ cuenta: "", clave: "" }), [script, setScript] = useState(""), [error, setError] = useState(""), [espera, setEspera] = useState(false);
+  const de = (p: string) => ctx.d.conexiones.find((c) => c.plataforma === p);
+  const pedir = async <T,>(cuerpo: object) => {
+    setEspera(true); setError("");
+    const r = await funcion<T>("anuncios", cuerpo);
+    setEspera(false);
+    if (r.error) { setError(r.error); return null; }
+    return r;
+  };
+  const listo = (aviso: string) => ctx.hacer(async () => {}, aviso);
+  const meta = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await pedir<{ moneda: Moneda | null; monto: number }>({ accion: "meta", ...n });
+    if (!r) return;
+    setN({ cuenta: "", clave: "" });
+    await funcion("anuncios", { accion: "actualizar" });
+    void listo(r.moneda ? `Meta Ads conectado. Gasto de los últimos 30 días: ${original(r.monto, r.moneda)}.` : "Meta Ads conectado. No tuvo gasto en los últimos 30 días.");
+  };
+  const google = async () => { const r = await pedir<{ script: string }>({ accion: "google" }); if (r) { setScript(r.script); if (!de("google")) void listo("Script listo. Cópialo en Google Ads."); } };
+  const copiar = async () => { try { await navigator.clipboard.writeText(script); ctx.avisar("Script copiado."); } catch { ctx.avisar("No se pudo copiar. Selecciona el texto y cópialo a mano."); } };
+  const quitar = async (plataforma: string, nombre: string) => { if (await pedir({ accion: "quitar", plataforma })) { setScript(""); void listo(`${nombre} desconectado. Lo ya cargado se conserva.`); } };
+  const Estado = ({ p, nombre }: { p: string; nombre: string }) => {
+    const c = de(p), falla = c && fallaConexion(c);
+    return <div className="fila entre"><h3 style={{ fontWeight: 600 }}>{nombre} <span className={"chip" + (c?.leida_en && !falla ? " ok" : " gris")}>{!c ? "Sin conectar" : falla ? "Con problemas" : c.leida_en ? `Al día, ${fechaLarga(hoy(new Date(c.leida_en)))}` : "Esperando los primeros datos"}</span></h3>
+      {c && <button className="b t x" disabled={espera} onClick={() => void quitar(p, nombre)}>Desconectar</button>}</div>;
+  };
+  return (
+    <section className="c pila"><h2 className="h2">Cuentas de anuncios</h2>
+      <p className="mu">El gasto real de cada mes se carga solo desde 2027 en Publicidad digital. Si corriges un monto a mano, se respeta tu corrección.</p>
+      {error && <p role="alert" className="alerta">{error}</p>}
+      <Estado p="meta" nombre="Meta Ads" />
+      {(!de("meta") || de("meta")?.error) && <><details><summary style={{ cursor: "pointer", fontWeight: 500 }}>Cómo obtener la clave de acceso</summary>
+        <ol style={{ margin: "10px 0 0", paddingLeft: 22, display: "grid", gap: 6 }}>
+          <li>En <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">Meta for Developers</a> crea una app con el caso de uso de la API de marketing y elige el portafolio comercial de la empresa.</li>
+          <li>En la <a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noreferrer">configuración del negocio</a>, abre Usuarios, Usuarios del sistema, y agrega uno con acceso de empleado.</li>
+          <li>Asígnale dos activos: la app y la cuenta publicitaria. En la cuenta alcanza con el permiso para ver el rendimiento.</li>
+          <li>Pulsa Generar token, elige la app, caducidad Nunca y solo el permiso ads_read. Copia la clave: Meta la muestra una sola vez.</li>
+          <li>Pégala aquí junto con el número de la cuenta, que está en el Administrador de anuncios. No la envíes por chat ni por correo.</li></ol></details>
+      <form className="rejilla" onSubmit={meta}>
+        <Campo t="Número de la cuenta publicitaria" required value={n.cuenta} onChange={(e) => setN({ ...n, cuenta: e.target.value })} />
+        <Campo t="Clave de acceso" type="password" autoComplete="off" required value={n.clave} onChange={(e) => setN({ ...n, clave: e.target.value })} />
+        <button className="b" disabled={espera}>Conectar Meta Ads</button></form></>}
+      <Estado p="google" nombre="Google Ads" />
+      <div className="fila"><button className="b g" disabled={espera} onClick={() => void google()}>{de("google") ? "Ver el script" : "Crear el script"}</button>{script && <button className="b" onClick={() => void copiar()}>Copiar script</button>}</div>
+      {script && <><p>En Google Ads abre Herramientas, Acciones masivas, Secuencias de comandos. Crea una nueva con el botón +, reemplaza todo el texto por este, pulsa Autorizar y después Ejecutar. En la lista de secuencias, pon su frecuencia en Diaria.</p>
+        <textarea className="i" readOnly rows={8} aria-label="Script para Google Ads" style={{ fontFamily: "monospace", fontSize: 13, height: "auto", padding: 12 }} value={script} onFocus={(e) => e.target.select()} /></>}
+    </section>
+  );
+}
+
+export const Ajustes = ({ ctx }: { ctx: Ctx }) => <><Titulo t="Ajustes" /><Usuarios ctx={ctx} /><Auspicios key={ctx.anio} ctx={ctx} /><Cotizaciones ctx={ctx} /><Anuncios ctx={ctx} /></>;

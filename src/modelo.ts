@@ -25,16 +25,23 @@ export type Gasto = {
   categoria: string; proyecto_id: string | null; fijo_id: string | null; moneda: Moneda; monto: number;
   debitado_usd: number | null; usd: number; cot_fecha: string | null; cot_usd: number | null;
   cot_brl: number | null; financia: string; automatico: boolean;
+  origen: Plataforma | null;
 };
 export type Fijo = {
   id: string; anio: number; nombre: string; categoria: string; monto: number; desde: number; hasta: number;
   plan_monto: number | null; plan_desde: number | null; plan_hasta: number | null;
-  dia: number; auto_desde: string | null;
+  dia: number; auto_desde: string | null; conexion: boolean;
 };
+export type Plataforma = "meta" | "google";
+export type Conexion = {
+  plataforma: Plataforma; cuenta: string | null; moneda: Moneda | null; leida_en: string | null;
+  error: string | null; creado_en: string;
+};
+export const PLATAFORMAS: Record<Plataforma, string> = { meta: "Meta Ads", google: "Google Ads" };
 export type Auspicio = { id: string; anio: number; nombre: string; monto: number; recibido: boolean };
 export type Datos = {
   categorias: Categoria[]; cotizaciones: Cotizacion[]; proyectos: Proyecto[]; gastos: Gasto[];
-  fijos: Fijo[]; auspicios: Auspicio[]; errorCotizacion: string | null;
+  fijos: Fijo[]; auspicios: Auspicio[]; conexiones: Conexion[]; errorCotizacion: string | null;
 };
 
 export const sumar = <T,>(a: T[], f: (x: T) => number) => a.reduce((t, x) => t + f(x), 0);
@@ -61,6 +68,13 @@ export function vence(f: Fijo, mes: number) {
 /** Todavía no se cobró y el servidor lo va a registrar solo ese día. */
 export const seRegistra = (f: Fijo, mes: number, hoy: string) =>
   f.auto_desde !== null && vence(f, mes) >= f.auto_desde && vence(f, mes) > hoy;
+
+/** Problema de una conexión que ya funcionaba: un error o más de tres días sin datos. */
+export function fallaConexion(c: Conexion, ahora = Date.now()) {
+  if (c.error) return c.error;
+  if (c.leida_en && ahora - Date.parse(c.leida_en) > 3 * 86_400_000) return `${PLATAFORMAS[c.plataforma]} no envía datos hace más de tres días.`;
+  return "";
+}
 
 /** Última cotización publicada hasta la fecha de pago; si el pago es futuro, hasta hoy. */
 export function cotizacionPara(lista: Cotizacion[], fecha: string, hoy: string) {

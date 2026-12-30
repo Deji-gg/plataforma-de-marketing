@@ -34,7 +34,7 @@ async function todas<T>(tabla: string, ordenar: string, vivas = true): Promise<T
 }
 
 export async function cargar(): Promise<Datos> {
-  const [categorias, cotizaciones, proyectos, gastos, fijos, auspicios, control] = await Promise.all([
+  const [categorias, cotizaciones, proyectos, gastos, fijos, auspicios, control, conexiones] = await Promise.all([
     todas<Datos["categorias"][0]>("categorias", "nombre", false),
     todas<Datos["cotizaciones"][0]>("cotizaciones", "fecha", false),
     todas<Datos["proyectos"][0]>("proyectos", "anio"),
@@ -42,9 +42,10 @@ export async function cargar(): Promise<Datos> {
     todas<Datos["fijos"][0]>("fijos", "anio"),
     todas<Datos["auspicios"][0]>("auspicios", "anio"),
     sb.from("cotizacion_control").select("error").single(),
+    sb.from("conexiones").select("plataforma, cuenta, moneda, leida_en, error, creado_en"),
   ]);
   categorias.sort((a, b) => a.orden - b.orden);
-  return { categorias, cotizaciones, proyectos, gastos, fijos, auspicios, errorCotizacion: control.data?.error ?? null };
+  return { categorias, cotizaciones, proyectos, gastos, fijos, auspicios, conexiones: (conexiones.data ?? []) as Datos["conexiones"], errorCotizacion: control.data?.error ?? null };
 }
 
 export async function insertar(tabla: string, fila: object): Promise<string> {
