@@ -230,5 +230,8 @@ describe("funciones", () => {
     expect((await envia(script, "USD", "999-999-9999")).status).toBe(400);
     expect((await admin.from("gastos").select("usd, descripcion").eq("origen", "google")).data).toEqual([{ usd: 4, descripcion: "Google Ads" }]);
     expect((await admin.from("conexiones").select("cuenta, error").eq("plataforma", "google").single()).data).toEqual({ cuenta: "1234567890", error: null });
+    expect(await fn(quien.coordinacion, "anuncios", { accion: "quitar", plataforma: "google" })).toEqual({ ok: true });
+    expect((await envia(script)).status).toBe(401);
+    expect((await admin.from("gastos").select("id").eq("origen", "google")).data).toHaveLength(1);
   });
 });

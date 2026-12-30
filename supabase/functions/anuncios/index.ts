@@ -73,7 +73,7 @@ atender(async (r, db, yo) => {
 }, async (r, db) => {
   // El script de Google Ads no tiene sesión: se identifica con su clave.
   const p = await r.json().catch(() => null);
-  if (p?.plataforma !== "google") return null;
+  if (p?.plataforma !== "google" || p.accion) return null; // con acción, es la app
   const { data: c } = await db.from("conexiones").select("clave, cuenta").eq("plataforma", "google").maybeSingle();
   if (!c || typeof p.clave !== "string" || p.clave !== c.clave) return json({ error: "Clave no válida." }, 401);
   const cuenta = limpiarCuenta(p.cuenta);
