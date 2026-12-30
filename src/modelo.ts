@@ -24,11 +24,12 @@ export type Gasto = {
   id: string; anio: number; mes: number; fecha: string | null; descripcion: string; proveedor: string;
   categoria: string; proyecto_id: string | null; fijo_id: string | null; moneda: Moneda; monto: number;
   debitado_usd: number | null; usd: number; cot_fecha: string | null; cot_usd: number | null;
-  cot_brl: number | null; financia: string;
+  cot_brl: number | null; financia: string; automatico: boolean;
 };
 export type Fijo = {
   id: string; anio: number; nombre: string; categoria: string; monto: number; desde: number; hasta: number;
   plan_monto: number | null; plan_desde: number | null; plan_hasta: number | null;
+  dia: number; auto_desde: string | null;
 };
 export type Auspicio = { id: string; anio: number; nombre: string; monto: number; recibido: boolean };
 export type Datos = {
@@ -51,6 +52,15 @@ export function previstos(d: Datos, anio: number) {
   }
   return r;
 }
+
+/** Día en que se cobra un gasto fijo; el 31 en un mes más corto es su último día. */
+export function vence(f: Fijo, mes: number) {
+  const fin = ultimoDia(f.anio, mes);
+  return f.dia >= Number(fin.slice(8)) ? fin : fin.slice(0, 8) + String(f.dia).padStart(2, "0");
+}
+/** Todavía no se cobró y el servidor lo va a registrar solo ese día. */
+export const seRegistra = (f: Fijo, mes: number, hoy: string) =>
+  f.auto_desde !== null && vence(f, mes) >= f.auto_desde && vence(f, mes) > hoy;
 
 /** Última cotización publicada hasta la fecha de pago; si el pago es futuro, hasta hoy. */
 export function cotizacionPara(lista: Cotizacion[], fecha: string, hoy: string) {

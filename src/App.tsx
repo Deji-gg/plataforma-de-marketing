@@ -4,7 +4,7 @@ import { Cajon, type Borrador } from "./Cajon.tsx";
 import { Fijos } from "./Fijos.tsx";
 import { anioDe, fechaLarga, habilAnterior, hoy as hoyPy, mesDe, usd } from "./formato.ts";
 import { Gastos } from "./Gastos.tsx";
-import { anios, type Datos, type Filtros, type Perfil, previstos, SIN_FILTROS, sumar } from "./modelo.ts";
+import { anios, type Datos, type Filtros, type Perfil, previstos, seRegistra, SIN_FILTROS, sumar } from "./modelo.ts";
 import { Proyectos } from "./Proyectos.tsx";
 import { Resumen } from "./Resumen.tsx";
 import { cargar, funcion, mensaje, sb } from "./servidor.ts";
@@ -133,7 +133,7 @@ export function App({ yo }: { yo: Perfil }) {
   );
 
   const mes = anio === esteAnio ? mesDe(hoy) : anio < esteAnio ? 12 : 1;
-  const pendientes = d.fijos.filter((f) => f.anio === anio && f.desde <= mes && f.hasta >= mes && !d.gastos.some((g) => g.fijo_id === f.id && g.mes === mes)).length;
+  const pendientes = d.fijos.filter((f) => f.anio === anio && f.desde <= mes && f.hasta >= mes && !seRegistra(f, mes, hoy) && !d.gastos.some((g) => g.fijo_id === f.id && g.mes === mes)).length;
   const ultima = d.cotizaciones.at(-1)?.fecha;
   const atrasada = !dir && (!ultima || ultima < habilAnterior(hoy));
 

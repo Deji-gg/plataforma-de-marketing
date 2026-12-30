@@ -77,7 +77,8 @@ export function Cajon({ ctx, inicial, cerrar }: { ctx: Ctx; inicial: Borrador; c
     }
     const desde = Number(v.desde), hasta = Number(v.hasta);
     if (hasta < desde) return setError("El mes final no puede ser anterior al inicial.");
-    const fila = { nombre, monto: n, categoria: v.categoria, desde, hasta };
+    // Al activarlo empieza desde hoy: no completa meses anteriores por su cuenta.
+    const fila = { nombre, monto: n, categoria: v.categoria, desde, hasta, dia: Number(v.dia), auto_desde: v.auto ? v.auto_desde ?? hoy : null };
     let nuevo = "";
     void (id ? terminar(() => cambiar("fijos", id, fila), `Cambios guardados en ${nombre}.`)
       : terminar(async () => { nuevo = await insertar("fijos", { ...fila, anio: ctx.anio }); }, `${nombre} agregado a los gastos fijos.`, () => eliminar("fijos", nuevo)));
@@ -131,7 +132,10 @@ export function Cajon({ ctx, inicial, cerrar }: { ctx: Ctx; inicial: Borrador; c
           <Lista t="Mes" {...c("mes")}><option value="0">Por definir</option><Meses /></Lista><Lista t="Categoría" {...c("categoria")}><Opciones de={categorias} /></Lista>
           <Lista t="Estado" {...c("estado")}><Opciones de={ESTADOS} /></Lista>{Financia}</div><Campo t="Nota" {...c("nota")} /></>}
         {t === "f" && <><Campo t="Herramienta o servicio" {...c("nombre")} /><div className="rejilla"><Campo t="Monto mensual en US$" inputMode="decimal" {...c("monto")} /><Lista t="Categoría" {...c("categoria")}><Opciones de={categorias} /></Lista>
-          <Lista t="Desde" {...c("desde")}><Meses /></Lista><Lista t="Hasta" {...c("hasta")}><Meses /></Lista></div></>}
+          <Lista t="Desde" {...c("desde")}><Meses /></Lista><Lista t="Hasta" {...c("hasta")}><Meses /></Lista>
+          <Lista t="Día de cobro" {...c("dia")}>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</Lista></div>
+          <label className="fila" style={{ flexWrap: "nowrap" }}><input type="checkbox" checked={v.auto} onChange={(e) => pon({ auto: e.target.checked })} /> Registrar solo cada mes</label>
+          <p className="mu" style={{ fontSize: 14 }}>{v.auto ? "El día de cobro se carga con este monto, sin que nadie confirme. Úsalo si el precio no cambia." : "Cada mes queda por confirmar, para que cargues el monto real."}</p></>}
         {error && <p role="alert" className="alerta">{error}</p>}
         <button className="b" style={{ minHeight: 48 }} disabled={espera}>{espera ? "Guardando…" : id ? "Guardar cambios" : "Guardar"}</button>
       </form>

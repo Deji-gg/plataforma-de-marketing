@@ -119,6 +119,29 @@ describe("gastos", () => {
     await quien.equipo.from("gastos").update({ eliminado_en: new Date().toISOString() }).eq("id", g.data.id);
     expect((await gasto(quien.equipo, o)).error).toBeNull();
   });
+  test("los fijos automáticos se registran al vencer, una vez, sin revivir lo eliminado", async () => {
+    const db = quien.equipo, B = A + 1; // B-02 termina el 28 o el 29
+    const f = async (o = {}) => (await db.from("fijos").insert({ anio: B, nombre: "Zoom", categoria: "Herramientas", monto: 10, desde: 1, hasta: 12, dia: 31, auto_desde: `${B}-02-01`, ...o }).select().single().throwOnError()).data;
+    const corre = (hasta_dia: string) => admin.rpc("registrar_fijos", { hasta_dia }).throwOnError();
+    const pagos = async (id: string) => (await db.from("gastos").select("id, fecha, usd, automatico").eq("fijo_id", id).is("eliminado_en", null).order("mes")).data!;
+    const auto = await f(), manual = await f({ auto_desde: null }), quitado = await f();
+    await db.from("fijos").update({ eliminado_en: new Date().toISOString() }).eq("id", quitado.id).throwOnError();
+    const aMano = await gasto(db, { fijo_id: auto.id, anio: B, mes: 4, fecha: null });
+    const finFeb = new Date(Date.UTC(B, 2, 0)).toISOString().slice(0, 10);
+    await corre(`${B}-02-27`);
+    expect(await pagos(auto.id)).toHaveLength(1); // solo el de abril, hecho a mano
+    await corre(`${B}-04-30`); await corre(`${B}-04-30`);
+    const p = await pagos(auto.id);
+    expect(p.map((x) => x.fecha)).toEqual([finFeb, `${B}-03-31`, null]);
+    expect(p[0]).toMatchObject({ usd: 10, automatico: true });
+    expect(p[2].id).toBe(aMano.data.id);
+    expect([await pagos(manual.id), await pagos(quitado.id)]).toEqual([[], []]);
+    await db.from("gastos").update({ eliminado_en: new Date().toISOString() }).eq("id", p[0].id).throwOnError();
+    await corre(`${B}-04-30`);
+    expect(await pagos(auto.id)).toHaveLength(2);
+    expect((await db.rpc("registrar_fijos")).error).toBeTruthy();
+    expect((await gasto(db, { automatico: true })).error).toBeTruthy();
+  });
 });
 
 describe("funciones", () => {
