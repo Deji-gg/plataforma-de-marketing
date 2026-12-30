@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ajustes } from "./Ajustes.tsx";
 import { Cajon, type Borrador } from "./Cajon.tsx";
 import { Fijos } from "./Fijos.tsx";
-import { anioDe, hoy as hoyPy, mesDe, usd } from "./formato.ts";
+import { anioDe, fechaLarga, habilAnterior, hoy as hoyPy, mesDe, usd } from "./formato.ts";
 import { Gastos } from "./Gastos.tsx";
 import { anios, type Datos, type Filtros, type Perfil, previstos, SIN_FILTROS, sumar } from "./modelo.ts";
 import { Proyectos } from "./Proyectos.tsx";
@@ -135,7 +135,7 @@ export function App({ yo }: { yo: Perfil }) {
   const mes = anio === esteAnio ? mesDe(hoy) : anio < esteAnio ? 12 : 1;
   const pendientes = d.fijos.filter((f) => f.anio === anio && f.desde <= mes && f.hasta >= mes && !d.gastos.some((g) => g.fijo_id === f.id && g.mes === mes)).length;
   const ultima = d.cotizaciones.at(-1)?.fecha;
-  const atrasada = !dir && (!ultima || Date.parse(hoy) - Date.parse(ultima) > 6 * 86_400_000);
+  const atrasada = !dir && (!ultima || ultima < habilAnterior(hoy));
 
   return (
     <div className="app">
@@ -154,7 +154,7 @@ export function App({ yo }: { yo: Perfil }) {
       </nav>
       <main>
         {falla && <p className="aviso">Sin conexión: estás viendo los últimos datos leídos.</p>}
-        {atrasada && <p className="aviso">La última cotización es del {ultima ?? "(ninguna)"}. {yo.rol === "coordinacion" ? "Puedes cargarla a mano en Ajustes." : "Avisa a Coordinación."}</p>}
+        {atrasada && <p className="aviso">{ultima ? `La última cotización guardada es del ${fechaLarga(ultima)}.` : "Todavía no hay cotizaciones."} {yo.rol === "coordinacion" ? "Si hubo una más nueva, cárgala en Ajustes." : "Si hubo una más nueva, avisa a Coordinación."}</p>}
         {pantalla === "resumen" && <Resumen ctx={ctx} mes={mes} pendientes={pendientes} />}
         {pantalla === "proyectos" && <Proyectos ctx={ctx} />}
         {pantalla === "gastos" && <Gastos ctx={ctx} />}

@@ -29,3 +29,9 @@ export const primerDia = (a: number, m: number) => `${a}-${dos(m)}-01`;
 export const ultimoDia = (a: number, m: number) => `${a}-${dos(m)}-${dos(new Date(a, m, 0).getDate())}`;
 export const fechaCorta = (f: string) => `${+f.slice(8)} ${MES[mesDe(f) - 1].toLowerCase()} ${f.slice(0, 4)}`;
 export const fechaLarga = (f: string) => `${+f.slice(8)} de ${MESL[mesDe(f) - 1].toLowerCase()} de ${f.slice(0, 4)}`;
+/** Último día de semana anterior a una fecha: la cotización más nueva que ya debería estar. */
+export function habilAnterior(f: string) {
+  const d = new Date(f + "T00:00:00Z");
+  do d.setUTCDate(d.getUTCDate() - 1); while (d.getUTCDay() % 6 === 0);
+  return d.toISOString().slice(0, 10);
+}

@@ -32,6 +32,8 @@ Reemplaza la planilla manual: proyectos, gastos en guaraníes, dólares o reales
 
 El enlace de "Olvidé mi contraseña" necesita un servidor de correo propio (SMTP) en Supabase: el que trae por defecto solo escribe a miembros del proyecto. Mientras tanto, Coordinación puede generar claves temporales.
 
+La página del Banco Central tiene protección contra accesos automáticos y puede rechazar a la función `cotizacion`. En ese caso la app avisa y Coordinación carga el valor del día en **Ajustes**.
+
 ## Desarrollo
 
 ```sh

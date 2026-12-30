@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { hoy, leerMonto, ultimoDia } from "../../src/formato.ts";
+import { habilAnterior, hoy, leerMonto, ultimoDia } from "../../src/formato.ts";
 import { anios, convertir, cotizacionPara, type Datos, filtrar, type Gasto, previstos, SIN_FILTROS } from "../../src/modelo.ts";
 import { combinar, leerPlanilla } from "../../supabase/functions/_shared/bcp.ts";
 
@@ -11,6 +11,7 @@ test.each([["12.500.000", 12500000], ["1.234,56", 1234.56], ["1,234.56", 1234.56
 
 test("el día se cuenta con la hora de Paraguay", () => {
   expect(hoy(new Date("2027-01-01T02:30:00Z"))).toBe("2026-12-31");
+  expect(["2026-12-28", "2026-12-27", "2026-12-30"].map(habilAnterior)).toEqual(["2026-12-25", "2026-12-25", "2026-12-29"]);
   expect(ultimoDia(2028, 2)).toBe("2028-02-29");
 });
 
